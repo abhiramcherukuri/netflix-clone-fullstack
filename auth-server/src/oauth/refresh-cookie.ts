@@ -1,0 +1,47 @@
+import { timingSafeEqual } from 'node:crypto';
+import type { Request, Response, NextFunction } from 'express';
+import { COOKIE_NAMES } from './token-cookies.ts';
+import { OAUTH_ROUTES } from './oauth.constants.ts';
+
+const CSRF_HEADER = 'x-xsrf-token';
+
+const csrfMatches = (req: Request): boolean => {
+  const fromHeader = req.get(CSRF_HEADER);
+  const fromCookie = req.cookies?.[COOKIE_NAMES.CSRF_TOKEN];
+  if (!fromHeader || !fromCookie) return false;
+
+  const a = Buffer.from(fromHeader);
+  const b = Buffer.from(fromCookie);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+const reject = (res: Response, status: number, error: string, description: string): void => {
+  res.status(status).json({ error, error_description: description });
+};
+
+/**
+ * Refresh and revoke take the refresh token from its httpOnly cookie, never from the browser's JS.
+ * The first sign-in (authorization_code) is untouched: PKCE protects it.
+ */
+export const refreshTokenFromCookie = (req: Request, res: Response, next: NextFunction): void => {
+  const isRevoke = req.path === OAUTH_ROUTES.REVOCATION;
+  const isRefresh = req.path === OAUTH_ROUTES.TOKEN && req.body?.grant_type === 'refresh_token';
+  if (!isRevoke && !isRefresh) return next();
+
+  if (!csrfMatches(req)) {
+    return reject(res, 403, 'invalid_request', 'Missing or invalid CSRF token');
+  }
+
+  const refreshToken = req.cookies?.[COOKIE_NAMES.REFRESH_TOKEN];
+  if (!refreshToken) {
+    return reject(res, 401, 'invalid_grant', 'No refresh token');
+  }
+
+  if (isRevoke) {
+    req.body.token = refreshToken;
+    req.body.token_type_hint = 'refresh_token';
+  } else {
+    req.body.refresh_token = refreshToken;
+  }
+  next();
+};

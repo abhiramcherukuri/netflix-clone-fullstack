@@ -16,3 +16,11 @@ export const API_RESOURCE = {
   INDICATOR: 'urn:netflix:api',
   SCOPE: 'api:access',
 } as const;
+
+export const OAUTH_ROUTES = {
+  TOKEN: '/oauth/token',
+  REVOCATION: '/oauth/revoke',
+} as const;
+
+// Redis key for access tokens that were signed out before they expired
+export const TOKEN_BLOCKLIST_PREFIX = 'auth:token:blocklist:';

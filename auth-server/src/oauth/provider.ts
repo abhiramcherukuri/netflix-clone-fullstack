@@ -4,7 +4,7 @@ import { env } from '#config';
 import { keystore } from './jwks.ts';
 import { RedisAdapter } from './redis-adapter.ts';
 import { userRepository } from '#modules/users';
-import { API_RESOURCE } from './oauth.constants.ts';
+import { API_RESOURCE, OAUTH_ROUTES } from './oauth.constants.ts';
 
 export const OIDC_TOKEN_TTL_SECONDS = {
   ACCESS_TOKEN: 15 * 60, // 15 minutes
@@ -26,6 +26,11 @@ export const LOGOUT_SCRIPT_CSP_HASH = `'sha256-${createHash('sha256').update(LOG
 const configuration: Configuration = {
   // 1. Storage Adapter (Redis)
   adapter: RedisAdapter,
+  // Blueprint endpoints: POST /oauth/token and POST /oauth/revoke
+  routes: {
+    token: OAUTH_ROUTES.TOKEN,
+    revocation: OAUTH_ROUTES.REVOCATION,
+  },
 
   // 2. RS256 Signing Keystore
   jwks: {
