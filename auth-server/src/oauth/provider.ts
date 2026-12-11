@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import Provider, { type Configuration } from 'oidc-provider';
-import { env } from '#config';
+import { env, API_RESOURCE } from '#config';
 import { keystore } from './jwks.ts';
 import { RedisAdapter } from './redis-adapter.ts';
 import { userRepository } from '#modules/users';
-import { API_RESOURCE, OAUTH_ROUTES } from './oauth.constants.ts';
+import { OAUTH_ROUTES } from './oauth.constants.ts';
 
 export const OIDC_TOKEN_TTL_SECONDS = {
   ACCESS_TOKEN: 15 * 60, // 15 minutes

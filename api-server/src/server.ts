@@ -11,9 +11,12 @@ import {
   connectRedis,
   disconnectRedis,
   getRedisStatus,
+  CSRF_HEADER,
 } from './config/index.ts';
 import { logger, NotFoundError } from './utils/index.ts';
-import { errorHandler } from './middleware/index.ts';
+import { errorHandler, verifyCsrf } from './middleware/index.ts';
+import cookieParser from 'cookie-parser';
+import { authRouter } from './modules/auth/auth.routes.ts';
 
 const app = express();
 
@@ -24,7 +27,7 @@ app.use(
     origin: ['http://localhost:4200'],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', CSRF_HEADER],
   }),
 );
 
@@ -34,10 +37,11 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 app.use(express.json({ limit: MAX_REQUEST_BODY_SIZE }));
 app.use(express.urlencoded({ extended: false, limit: MAX_REQUEST_BODY_SIZE }));
+app.use(cookieParser());
 
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Limit each IP to 100 requests per window
+  max: env.NODE_ENV === 'development' ? 1000 : 100, // Limit each IP to 100 requests per window
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -65,6 +69,10 @@ app.get('/health', (_req: Request, res: Response) => {
     redis: redisStatus,
   });
 });
+
+// 3b. API routes: every state-changing request must carry a matching XSRF header
+app.use('/api/v1', verifyCsrf);
+app.use('/api/v1/auth', authRouter);
 
 // 4. 404 Catch-All Route
 app.use((req: Request, _res: Response, next: NextFunction) => {

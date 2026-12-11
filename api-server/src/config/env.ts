@@ -6,6 +6,7 @@ const envSchema = z.object({
   API_MONGODB_URI: z.string().min(1, 'API_MONGODB_URI is required'),
   API_REDIS_URL: z.string().min(1, 'API_REDIS_URL is required'),
   AUTH_SERVER_JWKS_URL: z.string().url().default('http://localhost:3001/oauth/jwks'),
+  AUTH_OIDC_ISSUER: z.string().url().default('http://localhost:3001'),
   CLOUDINARY_CLOUD_NAME: z.string().default('netflix_dev'),
   CLOUDINARY_API_KEY: z.string().default('dev_key'),
   CLOUDINARY_API_SECRET: z.string().default('dev_secret'),

@@ -1,9 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
-import { COOKIE_NAMES } from './token-cookies.ts';
 import { OAUTH_ROUTES } from './oauth.constants.ts';
-
-const CSRF_HEADER = 'x-xsrf-token';
+import { COOKIE_NAMES, CSRF_HEADER } from '#config';
 
 const csrfMatches = (req: Request): boolean => {
   const fromHeader = req.get(CSRF_HEADER);

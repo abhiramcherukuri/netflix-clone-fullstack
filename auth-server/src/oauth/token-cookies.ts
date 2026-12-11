@@ -1,14 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { KoaContextWithOIDC } from 'oidc-provider';
-import { env, getRedisClient } from '#config';
+import { env, getRedisClient, COOKIE_NAMES, TOKEN_BLOCKLIST_PREFIX } from '#config';
 import { OIDC_TOKEN_TTL_SECONDS } from './provider.ts';
-import { TOKEN_BLOCKLIST_PREFIX } from './oauth.constants.ts';
-
-export const COOKIE_NAMES = {
-  ACCESS_TOKEN: 'access_token',
-  REFRESH_TOKEN: 'refresh_token',
-  CSRF_TOKEN: 'XSRF-TOKEN',
-} as const;
 
 export const COOKIE_PATHS = {
   ROOT: '/',
