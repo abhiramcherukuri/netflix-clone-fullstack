@@ -107,11 +107,14 @@ const bootstrap = async () => {
 
     process.on('SIGINT', () => shutdown('SIGINT'));
     process.on('SIGTERM', () => shutdown('SIGTERM'));
+    // The process state is unreliable after these, so log and exit
     process.on('unhandledRejection', (reason) => {
       logger.error('Unhandled Rejection:', { reason });
+      process.exit(1);
     });
     process.on('uncaughtException', (error) => {
       logger.error('Uncaught Exception:', { error: error.stack || error });
+      process.exit(1);
     });
   } catch (error) {
     logger.error('Failed to bootstrap API Server:', { error });

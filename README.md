@@ -1,6 +1,6 @@
 # 🎬 Netflix Clone — Enterprise MEAN Stack Platform
 
-A production-grade Netflix streaming platform built with **Angular 22**, **Node.js 24 LTS**, **Express 5**, **MongoDB 8**, and **TypeScript 7**, featuring an enterprise **3-Server OAuth 2.0 PKCE** zero-trust architecture.
+A production-grade Netflix streaming platform built with **Angular 22**, **Node.js 24 LTS**, **Express 5**, **MongoDB 8**, and **TypeScript 6**, featuring an enterprise **3-Server OAuth 2.0 PKCE** zero-trust architecture.
 
 ---
 
@@ -20,7 +20,7 @@ The system is decoupled into three dedicated services to ensure zero-trust secur
 ┌─────────────────────────────────────────────────────────┐
 │                    API SERVER (:3000)                   │
 │   - Pure REST API (Content, Profiles, Watchlist, Search)│
-│   - Stateless JWT Verification via Cached /oauth/jwks   │
+│   - JWT Verification via /oauth/jwks (Week 7)           │
 │   - Signed Cloudinary CDN Video Stream URLs             │
 │   - Zero password or private key storage                │
 └─────────────────────────────────────────────────────────┘
@@ -29,7 +29,7 @@ The system is decoupled into three dedicated services to ensure zero-trust secur
 │                    CLIENT APP (:4200)                   │
 │   - Angular 22 Single Page Application (SPA)            │
 │   - Zoneless Change Detection & Signal Stores           │
-│   - Tokens stored exclusively in memory (No XSS risks)  │
+│   - Cookie-based sessions, no tokens in JS (Week 7)     │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -77,7 +77,7 @@ Routes ➔ Controller ➔ Service ➔ Repository ➔ Model
 
 ```powershell
 # Clone the repository
-git clone https://github.com/your-username/netflix-clone.git
+git clone https://github.com/abhiramcherukuri/netflix-clone.git
 cd netflix-clone
 
 # Install all dependencies across workspaces
@@ -121,12 +121,19 @@ Or run individual services in separate terminals:
 
 ## 🔒 Security Principles
 
-- **100% HttpOnly Cookies**: Both access and refresh tokens are stored in `httpOnly`, `Secure`, `SameSite=Lax/Strict` cookies — completely immune to XSS token theft.
-- **Double-Submit Anti-CSRF Defense**: All mutating requests are validated with cryptographically verified `X-XSRF-TOKEN` headers.
+**Implemented**
+
 - **OAuth 2.0 PKCE**: RFC 7636 public client protection against authorization code interception.
-- **Zero Credential Exposure**: Passwords never touch Angular JavaScript memory or client bundles.
-- **Asymmetric RS256**: Only the Auth Server holds the private key; the API Server validates signatures using the public key via JWKS without database or network round-trips.
+- **Zero Credential Exposure**: Passwords are only entered on Auth Server pages, never in Angular.
+- **Password Hashing**: Bcrypt with 12 rounds.
+- **Signed Tokens**: The Auth Server signs tokens with RS256 and publishes its public key at `/oauth/jwks`.
 - **Fail-Fast Validation**: Environment variables are strictly validated at boot time via **Zod**.
+
+**In progress (Week 7)**
+
+- **HttpOnly Cookie Tokens**: Today the Angular app keeps tokens in `sessionStorage`; they are moving to `httpOnly` cookies.
+- **Double-Submit Anti-CSRF Defense**: `X-XSRF-TOKEN` header checks on the API Server.
+- **API Token Verification**: The API Server verifies tokens with the Auth Server's public key.
 
 ---
 
