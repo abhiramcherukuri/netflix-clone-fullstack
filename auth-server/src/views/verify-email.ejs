@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%- include('partials/head', { title: 'Email Verification' }) %>
+  </head>
+  <body>
+    <div class="auth-backdrop"></div>
+    <%- include('partials/header') %>
+
+    <main class="auth-container">
+      <div class="auth-card" style="text-align: center">
+        <h1 class="auth-title">Email Verification</h1>
+
+        <% if (locals.error) { %>
+          <div class="alert-error"><%= error %></div>
+        <% } else { %>
+          <div class="alert-success"><%= success %></div>
+        <% } %>
+
+        <a
+          href="/"
+          class="btn-primary"
+          style="display: inline-block; text-decoration: none; line-height: var(--input-height)"
+        >
+          Continue to Netflix
+        </a>
+      </div>
+    </main>
+
+    <%- include('partials/footer') %>
+  </body>
+</html>

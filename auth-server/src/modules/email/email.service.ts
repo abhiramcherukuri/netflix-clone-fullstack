@@ -10,6 +10,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const TEMPLATES_DIR = path.join(__dirname, 'templates');
 
+const escapeHtml = (value: string): string =>
+  value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
 class EmailService {
   private resend: Resend;
   private templateCache = new Map<string, string>();
@@ -40,7 +43,7 @@ class EmailService {
   ): string {
     const currentYear = new Date().getFullYear().toString();
     return templateHtml
-      .replaceAll('{{name}}', variables.name)
+      .replaceAll('{{name}}', () => escapeHtml(variables.name))
       .replaceAll('{{actionUrl}}', variables.actionUrl)
       .replaceAll('{{year}}', currentYear);
   }

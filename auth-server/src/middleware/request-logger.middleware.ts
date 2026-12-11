@@ -7,6 +7,13 @@ import { logger } from '#utils';
  * Tracks every incoming request, measures precise response latency,
  * and logs the outcome with appropriate severity based on status code.
  */
+
+// Never log secrets that travel in URLs: email link tokens, auth codes, ID token hints
+export const redactUrl = (url: string): string =>
+  url
+    .replace(/\/(verify-email|reset-password)\/[^/?]+/, '/$1/[redacted]')
+    .replace(/([?&](?:id_token_hint|code|state)=)[^&]+/g, '$1[redacted]');
+
 export const requestLogger = (req: Request, res: Response, next: NextFunction): void => {
   const startTime = process.hrtime.bigint();
 
@@ -19,7 +26,7 @@ export const requestLogger = (req: Request, res: Response, next: NextFunction): 
     const { method, originalUrl, ip } = req;
     const { statusCode } = res;
 
-    const logMessage = `${method} ${originalUrl} ${statusCode} - ${roundedDuration}ms [IP: ${ip || 'unknown'}]`;
+    const logMessage = `${method} ${redactUrl(originalUrl)} ${statusCode} - ${roundedDuration}ms [IP: ${ip || 'unknown'}]`;
 
     if (statusCode >= 500) {
       logger.error(`❌ ${logMessage}`);

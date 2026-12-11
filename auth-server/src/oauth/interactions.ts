@@ -2,8 +2,9 @@ import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { oidcProvider } from './provider.ts';
 import { OIDC_ERRORS, OIDC_MESSAGES } from './oauth.constants.ts';
-import { userService, USER_ROLES } from '#modules/users';
+import { userService, RegisterUserSchema } from '#modules/users';
 import { logger } from '#utils';
+import { authRateLimiter } from '#middleware';
 
 const router = Router();
 
@@ -15,14 +16,27 @@ router.get('/:uid', async (req: Request, res: Response): Promise<void> => {
   try {
     const interaction = await oidcProvider.interactionDetails(req, res);
     const { uid, prompt, params, session } = interaction;
+    // Extract pre-filled email from OIDC login_hint parameter
+    const email = (params.login_hint as string) || '';
 
     // 1. Handle Login Prompt
     if (prompt.name === 'login') {
+      // If client requested sign-up via screen_hint (e.g. from "Get Started >"), render register
+      if (params.screen_hint === 'signup' || params.screen_hint === 'register') {
+        res.render('register', {
+          uid,
+          error: null,
+          name: '',
+          email,
+        });
+        return;
+      }
+
       res.render('login', {
         uid,
         params,
         error: null,
-        email: '',
+        email,
       });
       return;
     }
@@ -33,9 +47,20 @@ router.get('/:uid', async (req: Request, res: Response): Promise<void> => {
         ? await oidcProvider.Grant.find(interaction.grantId)
         : undefined;
 
+      const accountId = session?.accountId || (interaction.result?.login?.accountId as string);
+      if (!accountId) {
+        res.status(401).render('login', {
+          uid,
+          params,
+          error: OIDC_MESSAGES.SESSION_EXPIRED,
+          email,
+        });
+        return;
+      }
+
       if (!grant) {
         grant = new oidcProvider.Grant({
-          accountId: session!.accountId,
+          accountId,
           clientId: params.client_id as string,
         });
       }
@@ -71,8 +96,22 @@ router.get('/:uid', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-router.get('/:uid/login', (req: Request, res: Response): void => {
-  res.redirect(`/interaction/${req.params.uid}`);
+router.get('/:uid/login', async (req: Request, res: Response): Promise<void> => {
+  let email = (req.query.email as string) || '';
+  let params = {};
+  try {
+    const interaction = await oidcProvider.interactionDetails(req, res);
+    email = email || (interaction.params.login_hint as string) || '';
+    params = interaction.params;
+  } catch {
+    // Session expired or unhandled
+  }
+  res.render('login', {
+    uid: req.params.uid,
+    params,
+    error: null,
+    email,
+  });
 });
 
 /**
@@ -81,6 +120,7 @@ router.get('/:uid/login', (req: Request, res: Response): void => {
  */
 router.post(
   '/:uid/login',
+  authRateLimiter,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { uid } = req.params;
@@ -120,12 +160,19 @@ router.post(
  * GET /interaction/:uid/register
  * Renders the registration view for the ongoing interaction
  */
-router.get('/:uid/register', (req: Request, res: Response): void => {
+router.get('/:uid/register', async (req: Request, res: Response): Promise<void> => {
+  let email = (req.query.email as string) || '';
+  try {
+    const interaction = await oidcProvider.interactionDetails(req, res);
+    email = email || (interaction.params.login_hint as string) || '';
+  } catch {
+    // Session expired or unhandled
+  }
   res.render('register', {
     uid: req.params.uid,
     error: null,
     name: '',
-    email: '',
+    email,
   });
 });
 
@@ -135,14 +182,26 @@ router.get('/:uid/register', (req: Request, res: Response): void => {
  */
 router.post(
   '/:uid/register',
+  authRateLimiter,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { uid } = req.params;
       const { name, email, password } = req.body;
 
+      const parsed = RegisterUserSchema.safeParse({ name, email, password });
+      if (!parsed.success) {
+        res.status(400).render('register', {
+          uid,
+          error: parsed.error.issues[0]?.message ?? OIDC_MESSAGES.REGISTRATION_FAILED,
+          name,
+          email,
+        });
+        return;
+      }
+
       let newUser;
       try {
-        newUser = await userService.register({ name, email, password, role: USER_ROLES.USER });
+        newUser = await userService.register(parsed.data);
       } catch (err: unknown) {
         const errorMessage = err instanceof Error ? err.message : OIDC_MESSAGES.REGISTRATION_FAILED;
         res.status(400).render('register', {

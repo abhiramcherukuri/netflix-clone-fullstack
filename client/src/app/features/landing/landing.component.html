@@ -1,0 +1,190 @@
+<div class="landing-page">
+  <!-- Shared Navbar in Guest Mode -->
+  <app-navbar mode="guest" (signInClick)="onSignIn()" />
+
+  <!-- Hero Section -->
+  <header class="hero-section">
+    <div class="hero-overlay"></div>
+    <div class="hero-content">
+      <h1 class="hero-title">{{ hero.TITLE }}</h1>
+      <p class="hero-subtitle">{{ hero.SUBTITLE }}</p>
+      <p class="hero-cta-desc">{{ hero.CTA_TEXT }}</p>
+
+      <form class="email-form" (ngSubmit)="onGetStarted()">
+        <div class="input-wrapper">
+          <input
+            type="email"
+            id="hero-email"
+            name="hero-email"
+            class="email-input"
+            [placeholder]="hero.EMAIL_PLACEHOLDER"
+            [ngModel]="email()"
+            (ngModelChange)="email.set($event)"
+            required
+            autocomplete="email"
+            [attr.aria-label]="hero.EMAIL_PLACEHOLDER"
+          />
+        </div>
+        <button type="submit" class="btn-get-started" [attr.aria-label]="hero.GET_STARTED_BTN">
+          {{ hero.GET_STARTED_BTN }}
+          <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M9 5l7 7-7 7"
+            />
+          </svg>
+        </button>
+      </form>
+    </div>
+  </header>
+
+  <!-- Data-Driven Feature Sections (Alternating Left/Right) -->
+  @for (feature of features; track feature.id; let isEven = $even) {
+    <div class="section-divider"></div>
+    <section
+      class="feature-section"
+      [class.feature-reverse]="!isEven"
+      [attr.aria-labelledby]="'feat-' + feature.id"
+    >
+      <div class="feature-container">
+        <div class="feature-text">
+          <h2 [id]="'feat-' + feature.id" class="feature-title">{{ feature.title }}</h2>
+          <p class="feature-subtitle">{{ feature.subtitle }}</p>
+        </div>
+        <div class="feature-media">
+          <div class="media-card" [class]="feature.id + '-card'">
+            @switch (feature.iconType) {
+              @case ('tv') {
+                <svg class="device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <rect x="2" y="7" width="20" height="15" rx="2" ry="2" stroke-width="2" />
+                  <polyline points="17 2 12 7 7 2" stroke-width="2" />
+                </svg>
+              }
+              @case ('download') {
+                <svg class="device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                  />
+                </svg>
+              }
+              @case ('everywhere') {
+                <svg class="device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2" stroke-width="2" />
+                  <line x1="8" y1="21" x2="16" y2="21" stroke-width="2" />
+                  <line x1="12" y1="17" x2="12" y2="21" stroke-width="2" />
+                </svg>
+              }
+              @case ('kids') {
+                <svg class="device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <circle cx="12" cy="12" r="10" stroke-width="2" />
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"
+                  />
+                </svg>
+              }
+            }
+            <span class="media-label">{{ feature.mediaLabel }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  }
+
+  <div class="section-divider"></div>
+
+  <!-- Frequently Asked Questions -->
+  <section id="faq" class="faq-section" aria-labelledby="faq-title">
+    <h2 id="faq-title" class="faq-title">Frequently Asked Questions</h2>
+
+    <div class="faq-list">
+      @for (faq of faqItems; track faq.question; let idx = $index) {
+        <div class="faq-item">
+          <button
+            type="button"
+            class="faq-question-btn"
+            (click)="toggleFaq(idx)"
+            [attr.aria-expanded]="expandedFaqIndex() === idx"
+            [attr.aria-controls]="'faq-answer-' + idx"
+          >
+            <span>{{ faq.question }}</span>
+            <svg
+              class="faq-icon"
+              [class.rotated]="expandedFaqIndex() === idx"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+          </button>
+
+          @if (expandedFaqIndex() === idx) {
+            <div [id]="'faq-answer-' + idx" class="faq-answer-panel" role="region">
+              <p>{{ faq.answer }}</p>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Bottom Call-To-Action -->
+    <div class="bottom-cta">
+      <p class="hero-cta-desc">{{ hero.CTA_TEXT }}</p>
+      <form class="email-form" (ngSubmit)="onGetStarted()">
+        <div class="input-wrapper">
+          <input
+            type="email"
+            id="bottom-email"
+            name="bottom-email"
+            class="email-input"
+            [placeholder]="hero.EMAIL_PLACEHOLDER"
+            [ngModel]="email()"
+            (ngModelChange)="email.set($event)"
+            required
+            autocomplete="email"
+            [attr.aria-label]="hero.EMAIL_PLACEHOLDER"
+          />
+        </div>
+        <button type="submit" class="btn-get-started" [attr.aria-label]="hero.GET_STARTED_BTN">
+          {{ hero.GET_STARTED_BTN }}
+          <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M9 5l7 7-7 7"
+            />
+          </svg>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- Footer -->
+  <footer class="landing-footer" role="contentinfo">
+    <div class="footer-container">
+      <p class="footer-top">{{ footer.CONTACT_PHONE }}</p>
+      <div class="footer-grid">
+        @for (link of footerLinks; track link.label) {
+          <a [href]="link.href" class="footer-link">{{ link.label }}</a>
+        }
+      </div>
+      <p class="footer-copyright">{{ footer.COPYRIGHT }}</p>
+    </div>
+  </footer>
+</div>

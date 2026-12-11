@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import Provider, { type Configuration } from 'oidc-provider';
 import { env } from '#config';
 import { keystore } from './jwks.ts';
@@ -13,6 +14,13 @@ export const OIDC_TOKEN_TTL_SECONDS = {
   SESSION: 7 * 24 * 60 * 60, // 7 days
   GRANT: 14 * 24 * 60 * 60, // 14 days
 } as const;
+
+// The sign-out page auto-submits with this one inline script; CSP allows it by hash only
+const LOGOUT_SCRIPT = `
+  var form = document.getElementById('op.logoutForm') || document.forms[0];
+  if (form) { form.submit(); }
+`;
+export const LOGOUT_SCRIPT_CSP_HASH = `'sha256-${createHash('sha256').update(LOGOUT_SCRIPT).digest('base64')}'`;
 
 const configuration: Configuration = {
   // 1. Storage Adapter (Redis)
@@ -33,6 +41,10 @@ const configuration: Configuration = {
     {
       client_id: env.AUTH_CLIENT_ID, // "netflix-web"
       redirect_uris: [env.AUTH_REDIRECT_URI], // "http://localhost:4200/callback"
+      post_logout_redirect_uris: [
+        env.AUTH_POST_LOGOUT_REDIRECT_URI,
+        `${env.AUTH_POST_LOGOUT_REDIRECT_URI}/`,
+      ],
       response_types: ['code'],
       grant_types: ['authorization_code', 'refresh_token'],
       token_endpoint_auth_method: 'none', // Public client (SPA)
@@ -44,6 +56,8 @@ const configuration: Configuration = {
   pkce: {
     required: () => true,
   },
+  // Whitelist extra authorization parameters to preserve in interaction details
+  extraParams: ['screen_hint'],
 
   // 5. Token Lifespans (Aligned with BLUEPRINT1.md)
   ttl: {
@@ -85,6 +99,30 @@ const configuration: Configuration = {
   features: {
     devInteractions: { enabled: false }, // Disable default dev UI in favor of custom EJS
     revocation: { enabled: true }, // Enable POST /oauth/revoke for logout
+    rpInitiatedLogout: {
+      enabled: true,
+      logoutSource: (ctx, form) => {
+        ctx.body = `<!DOCTYPE html>
+          <html>
+            <head>
+              <meta charset="utf-8">
+              <title>Signing Out...</title>
+            </head>
+            <body style="background:#141414;color:#fff;font-family:sans-serif;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;">
+              ${form.replace('</form>', '<input type="hidden" name="logout" value="yes" /></form>')}
+              <div style="text-align:center;">
+                <p style="font-size:18px;margin-bottom:12px;">Signing you out of Netflix...</p>
+                <noscript>
+                  <button type="submit" form="op.logoutForm" style="padding:10px 20px;background:#e50914;color:#fff;border:none;border-radius:4px;cursor:pointer;">
+                    Click to finish signing out
+                  </button>
+                </noscript>
+              </div>
+              <script>${LOGOUT_SCRIPT}</script>
+            </body>
+          </html>`;
+      },
+    },
   },
 };
 

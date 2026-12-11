@@ -1,0 +1,22 @@
+<div class="browse-page">
+  <app-navbar mode="authenticated" [user]="authStore.user()" (signOutClick)="onSignOut()" />
+
+  <main class="browse-content">
+    <div class="welcome-banner">
+      <h1 class="welcome-title">Welcome, {{ authStore.userName() || 'Member' }}!</h1>
+      <p class="welcome-desc">
+        @if (isSubscribed()) {
+          Your Netflix subscription is active. Watch unlimited movies and TV shows.
+        } @else {
+          You don't have an active subscription yet.
+        }
+      </p>
+      <div class="plan-badge">
+        <span>Plan: {{ plan() }}</span>
+        @if (isSubscribed()) {
+          <span class="status-indicator">Active</span>
+        }
+      </div>
+    </div>
+  </main>
+</div>

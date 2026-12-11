@@ -18,7 +18,7 @@ import {
 } from '#config';
 import { logger, NotFoundError } from '#utils';
 import { errorHandler, globalRateLimiter, corsMiddleware, requestLogger } from '#middleware';
-import { oidcProvider, keystore, interactionRouter } from '#oauth';
+import { oidcProvider, keystore, interactionRouter, LOGOUT_SCRIPT_CSP_HASH } from '#oauth';
 import { usersRouter } from '#modules/users';
 import { authRouter, authWebRouter } from '#modules/auth';
 
@@ -32,7 +32,22 @@ app.use('/shared', express.static(path.join(__dirname, '../../shared')));
 app.locals.app = APP_CONFIG;
 
 // 1. Security Headers & CORS
-app.use(helmet());
+// Browsers apply form-action to redirects too: login, register and logout forms end on the client
+const clientOrigins = new Set(
+  [env.AUTH_REDIRECT_URI, env.AUTH_POST_LOGOUT_REDIRECT_URI].map((uri) => new URL(uri).origin),
+);
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'form-action': ["'self'", ...clientOrigins],
+        'script-src': ["'self'", LOGOUT_SCRIPT_CSP_HASH],
+      },
+    },
+  }),
+);
 app.use(corsMiddleware);
 app.use(requestLogger);
 
