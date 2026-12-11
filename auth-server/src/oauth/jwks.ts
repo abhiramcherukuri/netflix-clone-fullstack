@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
 
+import fs from 'node:fs';
+
+// Local signing key, kept outside src/ so it survives restarts. Never commit it.
+const KEY_FILE = new URL('../../.keys/signing-key.json', import.meta.url);
+
 export interface JWKKey extends crypto.JsonWebKey {
   use: string;
   alg: string;
@@ -14,41 +19,34 @@ export const CRYPTO_KEY_CONFIG = {
 } as const;
 
 /**
- * In-memory RS256 JWKS Keystore.
- * Generates an RSA 2048-bit key pair on boot for JWT signing and verification.
+ * RS256 JWKS Keystore.
+ * Loads the signing key from disk, creating it on first run so it survives restarts.
  */
 class Keystore {
-  private keyPair!: crypto.KeyPairSyncResult<string, string>;
-  private jwk!: JWKKey;
+  private readonly jwk: JWKKey;
 
   constructor() {
-    this.initializeKeys();
+    this.jwk = this.loadOrCreateKey();
   }
 
-  private initializeKeys(): void {
-    // Generate an RSA 2048-bit key pair
-    this.keyPair = crypto.generateKeyPairSync('rsa', {
+  private loadOrCreateKey(): JWKKey {
+    if (fs.existsSync(KEY_FILE)) {
+      return JSON.parse(fs.readFileSync(KEY_FILE, 'utf8')) as JWKKey;
+    }
+
+    const { privateKey } = crypto.generateKeyPairSync('rsa', {
       modulusLength: CRYPTO_KEY_CONFIG.RSA_MODULUS_LENGTH,
-      publicKeyEncoding: {
-        type: 'spki',
-        format: 'pem',
-      },
-      privateKeyEncoding: {
-        type: 'pkcs8',
-        format: 'pem',
-      },
     });
-
-    // Export private key as a JWK object for oidc-provider
-    const privateKeyObject = crypto.createPrivateKey(this.keyPair.privateKey);
-    const jwkObject = privateKeyObject.export({ format: 'jwk' });
-
-    this.jwk = {
-      ...jwkObject,
+    const jwk: JWKKey = {
+      ...privateKey.export({ format: 'jwk' }),
       use: CRYPTO_KEY_CONFIG.KEY_USE,
       alg: CRYPTO_KEY_CONFIG.SIGNING_ALGORITHM,
       kid: crypto.randomBytes(CRYPTO_KEY_CONFIG.KEY_ID_BYTES).toString('hex'),
     };
+
+    fs.mkdirSync(new URL('.', KEY_FILE), { recursive: true });
+    fs.writeFileSync(KEY_FILE, JSON.stringify(jwk), { mode: 0o600 });
+    return jwk;
   }
 
   /**

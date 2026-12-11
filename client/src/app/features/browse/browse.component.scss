@@ -1,0 +1,54 @@
+.browse-page {
+  min-height: 100vh;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  padding-top: 80px;
+}
+
+.browse-content {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
+}
+
+.welcome-banner {
+  padding: var(--space-12) var(--space-8);
+  background: linear-gradient(135deg, #1f1f1f 0%, #141414 100%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 800px;
+}
+
+.welcome-title {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.welcome-desc {
+  font-size: var(--font-size-lg);
+  color: var(--color-text-muted);
+}
+
+.plan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  text-transform: capitalize;
+}
+
+.status-indicator {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  background-color: rgba(70, 211, 105, 0.2);
+  color: var(--color-success);
+  border-radius: var(--radius-sm);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-xs);
+}

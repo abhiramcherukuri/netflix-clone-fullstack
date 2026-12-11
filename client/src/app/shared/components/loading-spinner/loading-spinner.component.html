@@ -1,0 +1,4 @@
+<div class="spinner-container" [class.full-screen]="fullScreen()" role="status" aria-live="polite">
+  <div class="spinner-ring" [class]="'spinner-' + size()"></div>
+  <span class="sr-only">{{ label() }}</span>
+</div>

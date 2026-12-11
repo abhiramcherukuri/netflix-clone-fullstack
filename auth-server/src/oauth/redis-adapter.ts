@@ -3,6 +3,16 @@ import { getRedisClient } from '#config';
 
 export const OIDC_REDIS_NAMESPACE = 'auth:oidc';
 
+// Only tokens and codes are revoked with their grant. An Interaction also carries a grantId,
+// but must survive when the old grant is revoked during an account switch.
+const GRANTABLE_MODELS = new Set([
+  'AccessToken',
+  'AuthorizationCode',
+  'RefreshToken',
+  'DeviceCode',
+  'BackchannelAuthenticationRequest',
+]);
+
 /**
  * Redis Storage Adapter for oidc-provider.
  * Namespaces all keys under 'auth:oidc:<model>:<id>' with automated TTL expiration.
@@ -50,6 +60,17 @@ export class RedisAdapter implements Adapter {
         await redis.set(userCodeKey, id, { EX: expiresIn });
       } else {
         await redis.set(userCodeKey, id);
+      }
+    }
+
+    // 3. Track Grant Associations for Cascading Revocation
+    if (payload.grantId && GRANTABLE_MODELS.has(this.name)) {
+      const grantKey = `${OIDC_REDIS_NAMESPACE}:grant:${payload.grantId}`;
+      await redis.rPush(grantKey, key);
+      if (expiresIn) {
+        // Only ever extend: a short-lived code must not cut the refresh token's index short
+        await redis.expire(grantKey, expiresIn, 'NX');
+        await redis.expire(grantKey, expiresIn, 'GT');
       }
     }
   }
@@ -112,10 +133,12 @@ export class RedisAdapter implements Adapter {
    */
   async revokeByGrantId(grantId: string): Promise<void> {
     const redis = getRedisClient();
-    const pattern = `${OIDC_REDIS_NAMESPACE}:*:${grantId}`;
-    const keys = await redis.keys(pattern);
-    if (keys.length > 0) {
-      await redis.del(keys);
+    const grantKey = `${OIDC_REDIS_NAMESPACE}:grant:${grantId}`;
+    const tokenKeys: string[] = await redis.lRange(grantKey, 0, -1);
+    if (tokenKeys && tokenKeys.length > 0) {
+      await redis.del([...tokenKeys, grantKey]);
+    } else {
+      await redis.del(grantKey);
     }
   }
 

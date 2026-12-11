@@ -1,9 +1,10 @@
 import rateLimit from 'express-rate-limit';
+import { env } from '#config';
 
 export const RATE_LIMIT_CONFIG = {
   WINDOW_MS: 15 * 60 * 1000, // 15 minutes
-  GLOBAL_MAX_REQUESTS: 100,
-  AUTH_MAX_REQUESTS: 10,
+  GLOBAL_MAX_REQUESTS: env.NODE_ENV === 'development' ? 1000 : 100,
+  AUTH_MAX_REQUESTS: env.NODE_ENV === 'development' ? 1000 : 10,
   ERROR_CODES: {
     RATE_LIMIT_EXCEEDED: 'RATE_LIMIT_EXCEEDED',
     TOO_MANY_AUTH_ATTEMPTS: 'TOO_MANY_AUTH_ATTEMPTS',

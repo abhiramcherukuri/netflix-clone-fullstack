@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { AppError, logger } from '../utils/index.ts';
 import { env } from '#config';
+import { redactUrl } from './request-logger.middleware.ts';
 
 interface CustomError {
   name?: string;
@@ -72,7 +73,7 @@ export const errorHandler = (
     logger.error('Unhandled Error Caught in Global Middleware:', {
       message: errorMessage,
       stack: errorStack,
-      path: req.originalUrl,
+      path: redactUrl(req.originalUrl),
       method: req.method,
     });
   }

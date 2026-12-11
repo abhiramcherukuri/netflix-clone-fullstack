@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { authService } from './auth.service.ts';
 import { AUTH_MESSAGES } from './auth.constants.ts';
+import { ResetPasswordSchema } from './auth.dto.ts';
 
 export const authWebController = {
   /**
@@ -54,8 +55,17 @@ export const authWebController = {
    */
   handleResetPassword: async (req: Request, res: Response): Promise<void> => {
     const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
+    const parsed = ResetPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).render('reset-password', {
+        token,
+        error: parsed.error.issues[0]?.message ?? AUTH_MESSAGES.PASSWORD_RESET_FAILED,
+        message: null,
+      });
+      return;
+    }
     try {
-      const result = await authService.resetPassword(token, req.body);
+      const result = await authService.resetPassword(token, parsed.data);
       res.render('reset-password', {
         token: '',
         error: null,
@@ -77,18 +87,11 @@ export const authWebController = {
     const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
     try {
       const result = await authService.verifyEmail(token);
-      res.render('login', {
-        uid: '',
-        error: null,
-        success: result.message,
-        email: '',
-      });
+      res.render('verify-email', { error: null, success: result.message });
     } catch (error) {
-      res.render('login', {
-        uid: '',
+      res.status(400).render('verify-email', {
         error: error instanceof Error ? error.message : AUTH_MESSAGES.EMAIL_VERIFICATION_FAILED,
         success: null,
-        email: '',
       });
     }
   },

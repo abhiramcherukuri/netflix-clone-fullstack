@@ -1,0 +1,109 @@
+<header class="navbar-header" role="banner">
+  <nav class="navbar" aria-label="Main Navigation">
+    <!-- Brand Logo -->
+    <div class="navbar-brand">
+      <a routerLink="/" class="logo-link" [attr.aria-label]="brandName + ' home'">
+        <svg
+          class="netflix-logo"
+          viewBox="0 0 1024 276.742"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <path
+            d="M140.803 258.904c-15.404 2.705-31.079 3.516-47.294 5.676l-49.458-144.856v151.073c-15.404 1.621-29.457 3.783-44.051 5.945v-276.742h41.08l56.212 157.021v-157.021h43.511v258.904zm85.131-157.558c16.757 0 42.431-.811 57.835-.811v43.24c-19.189 0-41.619 0-57.835.811v64.322c25.405-1.621 50.809-3.785 76.482-4.596v41.617l-119.724 9.461v-255.39h119.724v43.241h-76.482v58.105zm237.284-58.104h-44.862v198.908c-14.594 0-29.188 0-43.239.539v-199.447h-44.862v-43.242h132.965l-.002 43.242zm70.266 55.132h59.187v43.24h-59.187v98.104h-42.433v-239.718h120.808v43.241h-78.375v55.133zm148.641 103.507c24.594.539 49.456 2.434 73.51 3.783v42.701c-38.646-2.434-77.293-4.863-116.75-5.676v-242.689h43.24v201.881zm109.994 49.457c13.783.812 28.377 1.623 42.43 3.242v-254.58h-42.43v251.338zm231.881-251.338l-54.863 131.615 54.863 145.127c-16.217-2.162-32.432-5.135-48.648-7.838l-31.078-79.994-31.617 73.51c-15.678-2.705-30.812-3.516-46.484-5.678l55.672-126.75-50.269-129.992h46.482l28.377 72.699 30.27-72.699h47.295z"
+            fill="var(--color-primary, #e50914)"
+          />
+        </svg>
+      </a>
+
+      @if (mode() === 'authenticated') {
+        <ul class="nav-links">
+          <li><a routerLink="/browse" class="nav-link active">Home</a></li>
+          <li><a routerLink="/browse" class="nav-link">TV Shows</a></li>
+          <li><a routerLink="/browse" class="nav-link">Movies</a></li>
+          <li><a routerLink="/browse" class="nav-link">New & Popular</a></li>
+          <li><a routerLink="/browse" class="nav-link">My List</a></li>
+        </ul>
+      }
+    </div>
+
+    <!-- Right-side Actions -->
+    <div class="navbar-actions">
+      @if (mode() === 'guest') {
+        <button
+          type="button"
+          class="btn-sign-in"
+          (click)="signInClick.emit()"
+          aria-label="Sign in to your account"
+        >
+          Sign In
+        </button>
+      } @else {
+        <!-- Search Icon -->
+        <button type="button" class="icon-btn" aria-label="Search movies and TV shows">
+          <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+            />
+          </svg>
+        </button>
+
+        <!-- Notifications Icon -->
+        <button type="button" class="icon-btn" aria-label="Notifications">
+          <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+            />
+          </svg>
+        </button>
+
+        <!-- User Profile Dropdown -->
+        <div class="profile-menu-container">
+          <button
+            type="button"
+            class="profile-btn"
+            (click)="toggleProfileMenu()"
+            [attr.aria-expanded]="isProfileMenuOpen()"
+            aria-haspopup="true"
+            aria-label="User account menu"
+          >
+            <div class="avatar-badge">{{ userInitials() }}</div>
+            <svg
+              class="dropdown-chevron"
+              [class.rotated]="isProfileMenuOpen()"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </button>
+
+          @if (isProfileMenuOpen()) {
+            <div class="dropdown-panel" role="menu">
+              @if (user()?.email) {
+                <div class="user-info">
+                  <span class="user-name">{{ user()?.name || 'Netflix Member' }}</span>
+                  <span class="user-email">{{ user()?.email }}</span>
+                </div>
+                <div class="dropdown-divider"></div>
+              }
+              <button type="button" class="dropdown-item" role="menuitem" (click)="onSignOut()">
+                Sign out of Netflix
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </nav>
+</header>
