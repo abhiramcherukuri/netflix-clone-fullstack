@@ -4,6 +4,7 @@ import { env } from '#config';
 import { keystore } from './jwks.ts';
 import { RedisAdapter } from './redis-adapter.ts';
 import { userRepository } from '#modules/users';
+import { API_RESOURCE } from './oauth.constants.ts';
 
 export const OIDC_TOKEN_TTL_SECONDS = {
   ACCESS_TOKEN: 15 * 60, // 15 minutes
@@ -95,8 +96,41 @@ const configuration: Configuration = {
     };
   },
 
+  // 7b. Put user details inside the JWT, because a token for an API cannot call /me
+  extraTokenClaims: async (_ctx, token) => {
+    if (!('accountId' in token) || !token.accountId) return undefined;
+
+    const user = await userRepository.findById(token.accountId);
+    if (!user) return undefined;
+
+    return {
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      subscription: {
+        plan: user.subscription.plan,
+        status: user.subscription.status,
+      },
+    };
+  },
+
+  // 7c. Issue refresh tokens without requiring the offline_access scope
+  issueRefreshToken: async (_ctx, client) => client.grantTypeAllowed('refresh_token'),
+
   // 8. Security & Feature Flags
   features: {
+    resourceIndicators: {
+      enabled: true,
+      defaultResource: async () => API_RESOURCE.INDICATOR,
+      useGrantedResource: async () => true,
+      getResourceServerInfo: async () => ({
+        scope: API_RESOURCE.SCOPE,
+        audience: API_RESOURCE.INDICATOR,
+        accessTokenFormat: 'jwt',
+        accessTokenTTL: OIDC_TOKEN_TTL_SECONDS.ACCESS_TOKEN,
+        jwt: { sign: { alg: 'RS256' } },
+      }),
+    },
     devInteractions: { enabled: false }, // Disable default dev UI in favor of custom EJS
     revocation: { enabled: true }, // Enable POST /oauth/revoke for logout
     rpInitiatedLogout: {

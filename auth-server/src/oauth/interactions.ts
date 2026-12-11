@@ -71,6 +71,13 @@ router.get('/:uid', async (req: Request, res: Response): Promise<void> => {
       if (prompt.details.missingOIDCClaims) {
         grant.addOIDCClaims(prompt.details.missingOIDCClaims as string[]);
       }
+      if (prompt.details.missingResourceScopes) {
+        for (const [indicator, scopes] of Object.entries(
+          prompt.details.missingResourceScopes as Record<string, string[]>,
+        )) {
+          grant.addResourceScope(indicator, scopes.join(' '));
+        }
+      }
 
       const grantId = await grant.save();
       const consent = { grantId };

@@ -10,3 +10,9 @@ export const OIDC_MESSAGES = {
   INVALID_CREDENTIALS: 'Invalid email or password. Please try again.',
   REGISTRATION_FAILED: 'Registration failed. Please try again.',
 } as const;
+
+// The API Server is the only resource server. Tokens issued for it are JWTs.
+export const API_RESOURCE = {
+  INDICATOR: 'urn:netflix:api',
+  SCOPE: 'api:access',
+} as const;
