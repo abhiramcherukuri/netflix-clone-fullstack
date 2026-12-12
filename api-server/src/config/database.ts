@@ -2,6 +2,9 @@ import mongoose from 'mongoose';
 import { env } from './env.ts';
 import { logger } from '../utils/logger.ts';
 
+// Treats operators such as { $ne: null } in filter values as plain values
+mongoose.set('sanitizeFilter', true);
+
 export const connectDatabase = async (): Promise<void> => {
   mongoose.connection.on('connected', () => {
     logger.info('MongoDB connection established successfully (netflix_api).');
