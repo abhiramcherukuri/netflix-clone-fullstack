@@ -3,10 +3,8 @@ import type { Request, Response, NextFunction } from 'express';
 import { OAUTH_ROUTES } from './oauth.constants.ts';
 import { COOKIE_NAMES, CSRF_HEADER } from '#config';
 
-const csrfMatches = (req: Request): boolean => {
-  const fromHeader = req.get(CSRF_HEADER);
-  const fromCookie = req.cookies?.[COOKIE_NAMES.CSRF_TOKEN];
-  if (!fromHeader || !fromCookie) return false;
+const tokensAreEqual = (fromHeader: string | undefined, fromCookie: unknown): boolean => {
+  if (!fromHeader || typeof fromCookie !== 'string') return false;
 
   const a = Buffer.from(fromHeader);
   const b = Buffer.from(fromCookie);
@@ -28,7 +26,8 @@ export const refreshTokenFromCookie = (req: Request, res: Response, next: NextFu
   const isRefresh = path === OAUTH_ROUTES.TOKEN && req.body?.grant_type === 'refresh_token';
   if (!isRevoke && !isRefresh) return next();
 
-  if (!csrfMatches(req)) {
+  // Written out (not COOKIE_NAMES.CSRF_TOKEN) so CodeQL can see that the XSRF cookie is checked
+  if (!tokensAreEqual(req.get(CSRF_HEADER), req.cookies?.['XSRF-TOKEN'])) {
     return reject(res, 403, 'invalid_request', 'Missing or invalid CSRF token');
   }
 

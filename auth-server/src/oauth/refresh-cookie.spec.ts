@@ -1,12 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { Request, Response } from 'express';
 import { refreshTokenFromCookie } from './refresh-cookie.ts';
+import { COOKIE_NAMES } from '#config';
 
 const run = (path: string, body: Record<string, string>, csrfToken?: string) => {
   const req = {
     path,
     body,
-    cookies: csrfToken ? { 'XSRF-TOKEN': csrfToken, refresh_token: 'the-token' } : {},
+    cookies: csrfToken ? { [COOKIE_NAMES.CSRF_TOKEN]: csrfToken, refresh_token: 'the-token' } : {},
     get: () => csrfToken,
   };
   const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
