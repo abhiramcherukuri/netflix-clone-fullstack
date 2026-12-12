@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "dev": "nodemon --watch src --ext ts --exec node --env-file=../.env --strip-types src/server.ts",
-    "start": "node --env-file=../.env --strip-types src/server.ts"
+    "start": "node --env-file=../.env --strip-types src/server.ts",
+    "seed": "node --env-file=../.env --strip-types src/scripts/seed.ts"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

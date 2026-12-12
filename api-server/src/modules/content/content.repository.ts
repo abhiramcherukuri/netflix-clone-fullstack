@@ -59,6 +59,14 @@ export const contentRepository = {
     return created.toObject<ContentRecord>();
   },
 
+  // For the seed script: safe to run twice
+  upsertByTitle: async (data: CreateContentDto & { viewCount: number }): Promise<void> => {
+    await ContentModel.updateOne({ title: data.title }, data, {
+      upsert: true,
+      runValidators: true,
+    }).exec();
+  },
+
   updateById: (
     id: string,
     changes: UpdateContentDto,
