@@ -22,8 +22,10 @@ const reject = (res: Response, status: number, error: string, description: strin
  * The first sign-in (authorization_code) is untouched: PKCE protects it.
  */
 export const refreshTokenFromCookie = (req: Request, res: Response, next: NextFunction): void => {
-  const isRevoke = req.path === OAUTH_ROUTES.REVOCATION;
-  const isRefresh = req.path === OAUTH_ROUTES.TOKEN && req.body?.grant_type === 'refresh_token';
+  // Routing also accepts other casing and a trailing slash, so compare the same way
+  const path = req.path.toLowerCase().replace(/\/+$/, '');
+  const isRevoke = path === OAUTH_ROUTES.REVOCATION;
+  const isRefresh = path === OAUTH_ROUTES.TOKEN && req.body?.grant_type === 'refresh_token';
   if (!isRevoke && !isRefresh) return next();
 
   if (!csrfMatches(req)) {
