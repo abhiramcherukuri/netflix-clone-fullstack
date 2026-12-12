@@ -1,6 +1,6 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
-import { AuthSession, AuthUser } from './auth.model';
+import { AuthUser } from './auth.model';
 import { AuthService } from './auth.service';
 
 @Injectable({
@@ -12,13 +12,11 @@ export class AuthStore {
 
   // Private Writable State Signals
   private readonly _user = signal<AuthUser | null>(null);
-  private readonly _accessToken = signal<string | null>(null);
   private readonly _isLoading = signal<boolean>(true);
   private readonly _isInitialized = signal<boolean>(false);
 
   // Public Readonly State Signals
   readonly user = this._user.asReadonly();
-  readonly accessToken = this._accessToken.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
   readonly isInitialized = this._isInitialized.asReadonly();
 
@@ -42,7 +40,7 @@ export class AuthStore {
     returnUrl?: string;
     screenHint?: 'login' | 'signup';
   }): void {
-    this.authService.initiateLogin(options);
+    void this.authService.initiateLogin(options);
   }
 
   async handleCallback(): Promise<void> {
@@ -50,7 +48,7 @@ export class AuthStore {
     await this.initSession();
 
     this._isLoading.set(true);
-    this.applySession(await this.authService.handleCallback());
+    this.applyUser(await this.authService.handleCallback());
 
     // Navigate only after state is set, otherwise authGuard sends the user back to login
     const returnUrl = this.authService.consumeReturnUrl();
@@ -59,17 +57,16 @@ export class AuthStore {
 
   async logout(): Promise<void> {
     await this.authService.logout();
-    this.applySession(null);
+    this.applyUser(null);
   }
 
   private async restoreSession(): Promise<boolean> {
-    this.applySession(await this.authService.initSession());
+    this.applyUser(await this.authService.getUser());
     return this.isLoggedIn();
   }
 
-  private applySession(session: AuthSession | null): void {
-    this._user.set(session?.user ?? null);
-    this._accessToken.set(session?.token ?? null);
+  private applyUser(user: AuthUser | null): void {
+    this._user.set(user);
     this._isLoading.set(false);
     this._isInitialized.set(true);
   }
