@@ -3,24 +3,32 @@ import { inject } from '@angular/core';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { CSRF_HEADER } from '@constants/auth.constants';
 import { AuthService } from './auth.service';
+import { AuthStore } from './auth.store';
 
 /** On a 401 from the API, refreshes the session once and repeats the request. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith('/api/')) return next(req);
 
   const authService = inject(AuthService);
+  const authStore = inject(AuthStore);
   const xsrf = inject(HttpXsrfTokenExtractor);
 
   return next(req).pipe(
     catchError((error: unknown) => {
-      // Without an XSRF cookie there is no session to refresh
-      const canRefresh =
-        error instanceof HttpErrorResponse && error.status === 401 && xsrf.getToken() !== null;
-      if (!canRefresh) return throwError(() => error);
+      if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
+        return throwError(() => error);
+      }
 
-      return from(authService.refreshSession()).pipe(
+      // Without an XSRF cookie there is no session to refresh
+      const refresh =
+        xsrf.getToken() !== null ? authService.refreshSession() : Promise.resolve(false);
+
+      return from(refresh).pipe(
         switchMap((isRefreshed) => {
-          if (!isRefreshed) return throwError(() => error);
+          if (!isRefreshed) {
+            authStore.expireSession();
+            return throwError(() => error);
+          }
 
           // Refreshing changes the XSRF cookie, so a header already set is now stale
           const token = xsrf.getToken();

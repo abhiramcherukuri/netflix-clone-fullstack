@@ -60,6 +60,16 @@ export class AuthStore {
     this.applyUser(null);
   }
 
+  /** The session ended while signed in: forget the user and sign in again. */
+  expireSession(): void {
+    // Also stops several failing requests from each starting a sign-in
+    if (!this.isLoggedIn()) return;
+
+    const returnUrl = this.router.url;
+    this.applyUser(null);
+    this.login({ returnUrl });
+  }
+
   private async restoreSession(): Promise<boolean> {
     this.applyUser(await this.authService.getUser());
     return this.isLoggedIn();
