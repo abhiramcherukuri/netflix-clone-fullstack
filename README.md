@@ -20,8 +20,8 @@ The system is decoupled into three dedicated services to ensure zero-trust secur
 ┌─────────────────────────────────────────────────────────┐
 │                    API SERVER (:3000)                   │
 │   - Pure REST API (Content, Profiles, Watchlist, Search)│
-│   - JWT Verification via /oauth/jwks (Week 7)           │
-│   - Signed Cloudinary CDN Video Stream URLs             │
+│   - JWT Verification via /oauth/jwks                    │
+│   - Signed Cloudinary CDN Video URLs (planned)          │
 │   - Zero password or private key storage                │
 └─────────────────────────────────────────────────────────┘
 
@@ -29,7 +29,7 @@ The system is decoupled into three dedicated services to ensure zero-trust secur
 │                    CLIENT APP (:4200)                   │
 │   - Angular 22 Single Page Application (SPA)            │
 │   - Zoneless Change Detection & Signal Stores           │
-│   - Cookie-based sessions, no tokens in JS (Week 7)     │
+│   - Cookie-based sessions, no tokens in JS              │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -43,7 +43,7 @@ The system is decoupled into three dedicated services to ensure zero-trust secur
 | **Runtime**   | Node.js          | `24 LTS` | Native type stripping (`--strip-types`), native ESM       |
 | **Backend**   | Express          | `5.x`    | Native async error handling, modern security pipelines    |
 | **Database**  | MongoDB          | `8.x`    | High-throughput document store with Mongoose 9 ODM        |
-| **Caching**   | Redis            | `8.x`    | Token blocklisting, rate limiting, and caching            |
+| **Caching**   | Redis            | `8.x`    | OAuth sessions, token blocklist, login lockout, key cache |
 | **Media CDN** | Cloudinary       | Latest   | HLS adaptive bitrate streaming, signed streaming tokens   |
 | **Infra**     | Docker & Compose | Latest   | Local MongoDB 8 & Redis 8 container persistence           |
 
@@ -77,8 +77,8 @@ Routes ➔ Controller ➔ Service ➔ Repository ➔ Model
 
 ```powershell
 # Clone the repository
-git clone https://github.com/abhiramcherukuri/netflix-clone.git
-cd netflix-clone
+git clone https://github.com/abhiramcherukuri/netflix-clone-fullstack.git
+cd netflix-clone-fullstack
 
 # Install all dependencies across workspaces
 npm install
@@ -117,6 +117,14 @@ Or run individual services in separate terminals:
 - `npm run api` — API Server on `http://localhost:3000`
 - `npm run client` — Angular SPA on `http://localhost:4200`
 
+The Angular dev server proxies `/oauth` to the Auth Server and `/api` to the API Server (`client/proxy.conf.json`), so the app calls everything on its own origin.
+
+### 6. Run the Tests
+
+```powershell
+npm test
+```
+
 ---
 
 ## 🔒 Security Principles
@@ -126,14 +134,14 @@ Or run individual services in separate terminals:
 - **OAuth 2.0 PKCE**: RFC 7636 public client protection against authorization code interception.
 - **Zero Credential Exposure**: Passwords are only entered on Auth Server pages, never in Angular.
 - **Password Hashing**: Bcrypt with 12 rounds.
-- **Signed Tokens**: The Auth Server signs tokens with RS256 and publishes its public key at `/oauth/jwks`.
+- **Signed Tokens**: The Auth Server signs access tokens with RS256 and publishes its public key at `/oauth/jwks`. The API Server checks signature, issuer, audience and expiry.
+- **HttpOnly Cookie Tokens**: Angular never sees a token. Access tokens last 15 minutes and refresh tokens 7 days, with rotation.
+- **Double-Submit Anti-CSRF**: State-changing API requests, token refresh and sign-out require the `X-XSRF-TOKEN` header.
+- **Session Revocation**: Sign-out blocklists the access token. A password reset ends every session of the account.
+- **Login Lockout**: 5 failed passwords for one email and IP lock sign-in for 15 minutes.
 - **Fail-Fast Validation**: Environment variables are strictly validated at boot time via **Zod**.
 
-**In progress (Week 7)**
-
-- **HttpOnly Cookie Tokens**: Today the Angular app keeps tokens in `sessionStorage`; they are moving to `httpOnly` cookies.
-- **Double-Submit Anti-CSRF Defense**: `X-XSRF-TOKEN` header checks on the API Server.
-- **API Token Verification**: The API Server verifies tokens with the Auth Server's public key.
+**Not yet covered**: email verification is not required to sign in, and there is no production deployment setup.
 
 ---
 
