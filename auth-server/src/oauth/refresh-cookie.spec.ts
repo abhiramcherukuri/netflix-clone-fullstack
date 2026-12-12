@@ -1,34 +1,37 @@
-import { describe, it, expect } from 'vitest';
-import express from 'express';
-import cookieParser from 'cookie-parser';
-import request from 'supertest';
+import { describe, it, expect, vi } from 'vitest';
+import type { Request, Response } from 'express';
 import { refreshTokenFromCookie } from './refresh-cookie.ts';
 
-const app = express();
-app.use(cookieParser());
-app.use(express.urlencoded({ extended: false }));
-app.post(['/oauth/token', '/oauth/revoke'], refreshTokenFromCookie, (req, res) => {
-  res.json(req.body);
-});
+const run = (path: string, body: Record<string, string>, csrfToken?: string) => {
+  const req = {
+    path,
+    body,
+    cookies: csrfToken ? { 'XSRF-TOKEN': csrfToken, refresh_token: 'the-token' } : {},
+    get: () => csrfToken,
+  };
+  const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+  const next = vi.fn();
+
+  refreshTokenFromCookie(req as unknown as Request, res as unknown as Response, next);
+
+  return { req, res, next };
+};
 
 describe('refreshTokenFromCookie', () => {
   it.each(['/oauth/revoke', '/oauth/revoke/', '/OAuth/Revoke'])(
     'rejects %s without the XSRF header',
-    async (path) => {
-      const response = await request(app).post(path).type('form').send({ client_id: 'x' });
+    (path) => {
+      const { res, next } = run(path, { client_id: 'x' });
 
-      expect(response.status).toBe(403);
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(next).not.toHaveBeenCalled();
     },
   );
 
-  it('takes the refresh token from its cookie when the XSRF header matches', async () => {
-    const response = await request(app)
-      .post('/oauth/token')
-      .set('Cookie', 'XSRF-TOKEN=abc; refresh_token=the-token')
-      .set('X-XSRF-TOKEN', 'abc')
-      .type('form')
-      .send({ grant_type: 'refresh_token' });
+  it('takes the refresh token from its cookie when the XSRF header matches', () => {
+    const { req, next } = run('/oauth/token', { grant_type: 'refresh_token' }, 'abc');
 
-    expect(response.body.refresh_token).toBe('the-token');
+    expect(req.body['refresh_token']).toBe('the-token');
+    expect(next).toHaveBeenCalledOnce();
   });
 });

@@ -1,7 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import express from 'express';
-import cookieParser from 'cookie-parser';
-import request from 'supertest';
+import type { Request, Response } from 'express';
 
 const mocks = vi.hoisted(() => ({
   verifyAccessToken: vi.fn(),
@@ -16,7 +14,6 @@ vi.mock('../config/index.ts', async (importOriginal) => ({
 }));
 
 import { authenticate } from './auth.middleware.ts';
-import { errorHandler } from './error.middleware.ts';
 import { TOKEN_BLOCKLIST_PREFIX } from '../config/index.ts';
 
 const validClaims = {
@@ -29,14 +26,13 @@ const validClaims = {
   iat: 1000,
 };
 
-const buildApp = () => {
-  const app = express();
-  app.use(cookieParser());
-  app.get('/me', authenticate, (req, res) => {
-    res.json(req.user);
-  });
-  app.use(errorHandler);
-  return app;
+const run = async (token?: string) => {
+  const req = { cookies: token ? { access_token: token } : {} } as unknown as Request;
+  const next = vi.fn();
+
+  await authenticate(req, {} as Response, next);
+
+  return { req, next };
 };
 
 beforeEach(() => {
@@ -46,54 +42,43 @@ beforeEach(() => {
 
 describe('authenticate', () => {
   it('rejects a request without the access token cookie', async () => {
-    const response = await request(buildApp()).get('/me');
-
-    expect(response.status).toBe(401);
+    await expect(run()).rejects.toThrow('Authentication required');
   });
 
   it('rejects a token that fails verification', async () => {
     mocks.verifyAccessToken.mockRejectedValue(new Error('bad signature'));
 
-    const response = await request(buildApp()).get('/me').set('Cookie', 'access_token=abc');
-
-    expect(response.status).toBe(401);
+    await expect(run('abc')).rejects.toThrow('Invalid or expired token');
   });
 
   it('rejects a token without a token id', async () => {
     mocks.verifyAccessToken.mockResolvedValue({ ...validClaims, jti: undefined });
 
-    const response = await request(buildApp()).get('/me').set('Cookie', 'access_token=abc');
-
-    expect(response.status).toBe(401);
+    await expect(run('abc')).rejects.toThrow('Invalid token');
   });
 
   it('rejects a token that was signed out (blocklisted)', async () => {
     mocks.verifyAccessToken.mockResolvedValue(validClaims);
     mocks.exists.mockResolvedValue(1);
 
-    const response = await request(buildApp()).get('/me').set('Cookie', 'access_token=abc');
-
-    expect(response.status).toBe(401);
-    expect(response.body.error.message).toBe('Token has been revoked');
-  });
-
-  it('accepts a valid token and exposes the user on the request', async () => {
-    mocks.verifyAccessToken.mockResolvedValue(validClaims);
-
-    const response = await request(buildApp()).get('/me').set('Cookie', 'access_token=abc');
-
-    expect(response.status).toBe(200);
-    expect(response.body.id).toBe('user-1');
-    expect(response.body.email).toBe('test@example.com');
-    expect(mocks.exists).toHaveBeenCalledWith(`${TOKEN_BLOCKLIST_PREFIX}token-1`);
+    await expect(run('abc')).rejects.toThrow('Token has been revoked');
   });
 
   it('rejects a token issued before a password reset', async () => {
     mocks.verifyAccessToken.mockResolvedValue(validClaims);
     mocks.get.mockResolvedValue('2000');
 
-    const response = await request(buildApp()).get('/me').set('Cookie', 'access_token=abc');
+    await expect(run('abc')).rejects.toThrow('Token has been revoked');
+  });
 
-    expect(response.status).toBe(401);
+  it('accepts a valid token and exposes the user on the request', async () => {
+    mocks.verifyAccessToken.mockResolvedValue(validClaims);
+
+    const { req, next } = await run('abc');
+
+    expect(next).toHaveBeenCalledOnce();
+    expect(req.user?.id).toBe('user-1');
+    expect(req.user?.email).toBe('test@example.com');
+    expect(mocks.exists).toHaveBeenCalledWith(`${TOKEN_BLOCKLIST_PREFIX}token-1`);
   });
 });
