@@ -50,6 +50,10 @@ export const listContentQuerySchema = z.object({
   sort: z.enum(CONTENT_SORTS).default('newest'),
 });
 
+export const contentIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
+
+export const genreSchema = z.enum(GENRES);
+
 export type CreateContentDto = z.infer<typeof createContentSchema>;
 export type UpdateContentDto = z.infer<typeof updateContentSchema>;
 export type ListContentQuery = z.infer<typeof listContentQuerySchema>;

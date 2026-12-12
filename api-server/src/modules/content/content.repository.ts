@@ -59,8 +59,16 @@ export const contentRepository = {
     return created.toObject<ContentRecord>();
   },
 
-  updateById: (id: string, changes: UpdateContentDto): Promise<ContentRecord | null> =>
-    ContentModel.findByIdAndUpdate(id, changes, { returnDocument: 'after', runValidators: true })
+  updateById: (
+    id: string,
+    changes: UpdateContentDto,
+    removeDuration = false,
+  ): Promise<ContentRecord | null> =>
+    ContentModel.findByIdAndUpdate(
+      id,
+      removeDuration ? { ...changes, $unset: { duration: 1 } } : changes,
+      { returnDocument: 'after', runValidators: true },
+    )
       .lean<ContentRecord>()
       .exec(),
 

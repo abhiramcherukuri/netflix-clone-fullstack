@@ -17,6 +17,7 @@ import { logger, NotFoundError } from './utils/index.ts';
 import { errorHandler, verifyCsrf } from './middleware/index.ts';
 import cookieParser from 'cookie-parser';
 import { authRouter } from './modules/auth/auth.routes.ts';
+import { contentRouter } from './modules/content/content.routes.ts';
 
 const app = express();
 
@@ -73,7 +74,7 @@ app.get('/health', (_req: Request, res: Response) => {
 // 3b. API routes: every state-changing request must carry a matching XSRF header
 app.use('/api/v1', verifyCsrf);
 app.use('/api/v1/auth', authRouter);
-
+app.use('/api/v1/content', contentRouter);
 // 4. 404 Catch-All Route
 app.use((req: Request, _res: Response, next: NextFunction) => {
   next(new NotFoundError(`Route ${req.method} ${req.originalUrl} not found`));
