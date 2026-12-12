@@ -14,3 +14,8 @@ export const CSRF_HEADER = 'X-XSRF-TOKEN';
 
 // Redis key for access tokens that were signed out before they expired
 export const TOKEN_BLOCKLIST_PREFIX = 'auth:token:blocklist:';
+
+export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
+
+// Redis key: access tokens issued before this time are no longer accepted
+export const REVOKED_BEFORE_PREFIX = 'auth:revoked-before:';

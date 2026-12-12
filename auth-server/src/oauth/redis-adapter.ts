@@ -1,7 +1,10 @@
 import type { Adapter, AdapterPayload } from 'oidc-provider';
-import { getRedisClient } from '#config';
+import { getRedisClient, ACCESS_TOKEN_TTL_SECONDS, REVOKED_BEFORE_PREFIX } from '#config';
 
 export const OIDC_REDIS_NAMESPACE = 'auth:oidc';
+
+const accountIndexKey = (accountId: string): string =>
+  `${OIDC_REDIS_NAMESPACE}:account:${accountId}`;
 
 // Only tokens and codes are revoked with their grant. An Interaction also carries a grantId,
 // but must survive when the old grant is revoked during an account switch.
@@ -71,6 +74,16 @@ export class RedisAdapter implements Adapter {
         // Only ever extend: a short-lived code must not cut the refresh token's index short
         await redis.expire(grantKey, expiresIn, 'NX');
         await redis.expire(grantKey, expiresIn, 'GT');
+      }
+    }
+
+    // 4. Track everything that belongs to an account, so a password reset can end it all
+    if (payload.accountId) {
+      const indexKey = accountIndexKey(payload.accountId);
+      await redis.sAdd(indexKey, key);
+      if (expiresIn) {
+        await redis.expire(indexKey, expiresIn, 'NX');
+        await redis.expire(indexKey, expiresIn, 'GT');
       }
     }
   }
@@ -159,3 +172,19 @@ export class RedisAdapter implements Adapter {
     }
   }
 }
+
+/**
+ * Signs an account out everywhere: deletes its sessions, grants and refresh tokens,
+ * and makes the API Server reject the access tokens already issued.
+ */
+export const endAllSessions = async (accountId: string): Promise<void> => {
+  const redis = getRedisClient();
+  const indexKey = accountIndexKey(accountId);
+  const keys: string[] = await redis.sMembers(indexKey);
+  await redis.del([...keys, indexKey]);
+
+  // Set after deleting, so a token issued in between is rejected too
+  await redis.set(`${REVOKED_BEFORE_PREFIX}${accountId}`, String(Math.floor(Date.now() / 1000)), {
+    EX: ACCESS_TOKEN_TTL_SECONDS,
+  });
+};

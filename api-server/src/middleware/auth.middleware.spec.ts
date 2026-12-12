@@ -6,12 +6,13 @@ import request from 'supertest';
 const mocks = vi.hoisted(() => ({
   verifyAccessToken: vi.fn(),
   exists: vi.fn(),
+  get: vi.fn(),
 }));
 
 vi.mock('../config/index.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../config/index.ts')>()),
   verifyAccessToken: mocks.verifyAccessToken,
-  getRedisClient: () => ({ exists: mocks.exists }),
+  getRedisClient: () => ({ exists: mocks.exists, get: mocks.get }),
 }));
 
 import { authenticate } from './auth.middleware.ts';
@@ -25,6 +26,7 @@ const validClaims = {
   email: 'test@example.com',
   role: 'user',
   subscription: { plan: 'none', status: 'inactive' },
+  iat: 1000,
 };
 
 const buildApp = () => {
@@ -84,5 +86,14 @@ describe('authenticate', () => {
     expect(response.body.id).toBe('user-1');
     expect(response.body.email).toBe('test@example.com');
     expect(mocks.exists).toHaveBeenCalledWith(`${TOKEN_BLOCKLIST_PREFIX}token-1`);
+  });
+
+  it('rejects a token issued before a password reset', async () => {
+    mocks.verifyAccessToken.mockResolvedValue(validClaims);
+    mocks.get.mockResolvedValue('2000');
+
+    const response = await request(buildApp()).get('/me').set('Cookie', 'access_token=abc');
+
+    expect(response.status).toBe(401);
   });
 });

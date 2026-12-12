@@ -5,6 +5,7 @@ import {
   getRedisClient,
   COOKIE_NAMES,
   TOKEN_BLOCKLIST_PREFIX,
+  REVOKED_BEFORE_PREFIX,
 } from '../config/index.ts';
 import { UnauthorizedError } from '../utils/index.ts';
 
@@ -53,6 +54,12 @@ export const authenticate = async (
   // Signed-out tokens stay valid until they expire, so check the Redis blocklist
   const isRevoked = await getRedisClient().exists(`${TOKEN_BLOCKLIST_PREFIX}${claims.jti}`);
   if (isRevoked) {
+    throw new UnauthorizedError('Token has been revoked');
+  }
+
+  // A password reset rejects every token issued before it
+  const revokedBefore = await getRedisClient().get(`${REVOKED_BEFORE_PREFIX}${claims.sub}`);
+  if (revokedBefore && (claims.iat ?? 0) <= Number(revokedBefore)) {
     throw new UnauthorizedError('Token has been revoked');
   }
 
