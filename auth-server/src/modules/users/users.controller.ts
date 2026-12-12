@@ -20,7 +20,7 @@ export const usersController = {
    * POST /api/v1/users/login
    */
   login: async (req: Request, res: Response): Promise<void> => {
-    const user = await userService.authenticate(req.body);
+    const user = await userService.authenticate(req.body, req.ip ?? 'unknown');
 
     res.status(200).json({
       success: true,

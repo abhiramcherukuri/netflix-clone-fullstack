@@ -28,4 +28,5 @@ export const USER_MESSAGES = {
   USER_NOT_FOUND: 'User not found',
   REGISTER_SUCCESS: 'User registered successfully',
   LOGIN_SUCCESS: 'Login successful',
+  LOGIN_LOCKED: 'Too many failed attempts. Please try again in 15 minutes.',
 } as const;
