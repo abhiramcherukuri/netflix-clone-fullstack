@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import Provider, { type Configuration } from 'oidc-provider';
-import { env } from '#config';
+import { env, API_RESOURCE, ACCESS_TOKEN_TTL_SECONDS } from '#config';
 import { keystore } from './jwks.ts';
 import { RedisAdapter } from './redis-adapter.ts';
 import { userRepository } from '#modules/users';
+import { OAUTH_ROUTES } from './oauth.constants.ts';
 
 export const OIDC_TOKEN_TTL_SECONDS = {
-  ACCESS_TOKEN: 15 * 60, // 15 minutes
+  ACCESS_TOKEN: ACCESS_TOKEN_TTL_SECONDS,
   AUTHORIZATION_CODE: 60, // 60 seconds
   ID_TOKEN: 15 * 60, // 15 minutes
   REFRESH_TOKEN: 7 * 24 * 60 * 60, // 7 days
@@ -25,6 +26,11 @@ export const LOGOUT_SCRIPT_CSP_HASH = `'sha256-${createHash('sha256').update(LOG
 const configuration: Configuration = {
   // 1. Storage Adapter (Redis)
   adapter: RedisAdapter,
+  // Blueprint endpoints: POST /oauth/token and POST /oauth/revoke
+  routes: {
+    token: OAUTH_ROUTES.TOKEN,
+    revocation: OAUTH_ROUTES.REVOCATION,
+  },
 
   // 2. RS256 Signing Keystore
   jwks: {
@@ -95,8 +101,41 @@ const configuration: Configuration = {
     };
   },
 
+  // 7b. Put user details inside the JWT, because a token for an API cannot call /me
+  extraTokenClaims: async (_ctx, token) => {
+    if (!('accountId' in token) || !token.accountId) return undefined;
+
+    const user = await userRepository.findById(token.accountId);
+    if (!user) return undefined;
+
+    return {
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      subscription: {
+        plan: user.subscription.plan,
+        status: user.subscription.status,
+      },
+    };
+  },
+
+  // 7c. Issue refresh tokens without requiring the offline_access scope
+  issueRefreshToken: async (_ctx, client) => client.grantTypeAllowed('refresh_token'),
+
   // 8. Security & Feature Flags
   features: {
+    resourceIndicators: {
+      enabled: true,
+      defaultResource: async () => API_RESOURCE.INDICATOR,
+      useGrantedResource: async () => true,
+      getResourceServerInfo: async () => ({
+        scope: API_RESOURCE.SCOPE,
+        audience: API_RESOURCE.INDICATOR,
+        accessTokenFormat: 'jwt',
+        accessTokenTTL: OIDC_TOKEN_TTL_SECONDS.ACCESS_TOKEN,
+        jwt: { sign: { alg: 'RS256' } },
+      }),
+    },
     devInteractions: { enabled: false }, // Disable default dev UI in favor of custom EJS
     revocation: { enabled: true }, // Enable POST /oauth/revoke for logout
     rpInitiatedLogout: {

@@ -23,7 +23,8 @@
     "typecheck:client": "tsc --noEmit -p client/tsconfig.app.json",
     "typecheck": "npm run typecheck:auth && npm run typecheck:api && npm run typecheck:client",
     "build:client": "npm run build -w client",
-    "ci": "npm run lint && npm run typecheck && npm run build:client"
+    "ci": "npm run lint && npm run typecheck && npm run build:client",
+    "test": "npm test -w auth-server && npm test -w api-server && npm test -w client -- --watch=false"
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",

@@ -1,26 +1,36 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpXsrfTokenExtractor } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { API_BASE_URL } from './auth.config';
-import { AuthStore } from './auth.store';
+import { catchError, from, switchMap, throwError } from 'rxjs';
+import { CSRF_HEADER } from '@constants/auth.constants';
+import { AuthService } from './auth.service';
 
+/** On a 401 from the API, refreshes the session once and repeats the request. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  // Never leak the token or cookies to other origins
-  if (!req.url.startsWith(`${API_BASE_URL}/`)) {
-    return next(req);
-  }
+  if (!req.url.startsWith('/api/')) return next(req);
 
-  const authStore = inject(AuthStore);
-  const token = authStore.accessToken();
+  const authService = inject(AuthService);
+  const xsrf = inject(HttpXsrfTokenExtractor);
 
-  let headers = req.headers;
-  if (token && !req.headers.has('Authorization')) {
-    headers = headers.set('Authorization', `Bearer ${token}`);
-  }
+  return next(req).pipe(
+    catchError((error: unknown) => {
+      // Without an XSRF cookie there is no session to refresh
+      const canRefresh =
+        error instanceof HttpErrorResponse && error.status === 401 && xsrf.getToken() !== null;
+      if (!canRefresh) return throwError(() => error);
 
-  const clonedReq = req.clone({
-    headers,
-    withCredentials: true,
-  });
+      return from(authService.refreshSession()).pipe(
+        switchMap((isRefreshed) => {
+          if (!isRefreshed) return throwError(() => error);
 
-  return next(clonedReq);
+          // Refreshing changes the XSRF cookie, so a header already set is now stale
+          const token = xsrf.getToken();
+          const retry =
+            token && req.headers.has(CSRF_HEADER)
+              ? req.clone({ headers: req.headers.set(CSRF_HEADER, token) })
+              : req;
+          return next(retry);
+        }),
+      );
+    }),
+  );
 };

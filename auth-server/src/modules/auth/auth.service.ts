@@ -5,6 +5,7 @@ import { userRepository } from '#modules/users';
 import { emailService, tokenService } from '#modules/email';
 import { type ForgotPasswordDto, type ResetPasswordDto } from './auth.dto.ts';
 import { AUTH_MESSAGES } from './auth.constants.ts';
+import { endAllSessions } from '../../oauth/redis-adapter.ts';
 
 class AuthService {
   /**
@@ -59,6 +60,8 @@ class AuthService {
     if (!updatedUser) {
       throw new BadRequestError(AUTH_MESSAGES.USER_NOT_FOUND);
     }
+
+    await endAllSessions(userId);
 
     return { message: AUTH_MESSAGES.PASSWORD_RESET_SUCCESS };
   }

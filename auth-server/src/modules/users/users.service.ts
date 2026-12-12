@@ -6,6 +6,7 @@ import { USER_MESSAGES } from './users.constants.ts';
 import { ConflictError, UnauthorizedError, NotFoundError } from '#utils';
 import { env } from '#config';
 import { emailService, tokenService } from '#modules/email';
+import { withLoginLockout } from './login-lockout.ts';
 
 /**
  * Helper to sanitize user documents by stripping sensitive fields like passwordHash
@@ -61,22 +62,15 @@ export const userService = {
   /**
    * Authenticates user credentials and verifies password
    */
-  authenticate: async (dto: LoginUserDto): Promise<IUser> => {
-    // 1. Fetch user by email
-    const user = await userRepository.findByEmail(dto.email);
-    if (!user) {
-      // Intentionally generic message to prevent account enumeration attacks
-      throw new UnauthorizedError(USER_MESSAGES.INVALID_CREDENTIALS);
-    }
-
-    // 2. Constant-time password comparison
-    const isPasswordValid = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!isPasswordValid) {
-      throw new UnauthorizedError(USER_MESSAGES.INVALID_CREDENTIALS);
-    }
-
-    // Return the verified user entity for session/token generation
-    return user;
+  authenticate: async (dto: LoginUserDto, ip: string): Promise<IUser> => {
+    return withLoginLockout(dto.email, ip, async () => {
+      const user = await userRepository.findByEmail(dto.email);
+      // Same message for both cases, to prevent account enumeration
+      if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
+        throw new UnauthorizedError(USER_MESSAGES.INVALID_CREDENTIALS);
+      }
+      return user;
+    });
   },
 
   /**

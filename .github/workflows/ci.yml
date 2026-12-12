@@ -36,6 +36,9 @@ jobs:
       - name: 🔍 TypeScript Strict Type Check (All 3 Workspaces)
         run: npm run typecheck
 
+      - name: 🧪 Run Tests (Vitest)
+        run: npm test
+
       - name: 🔒 Security Audit (Vulnerabilities Scan)
         run: npm audit --audit-level=high
 

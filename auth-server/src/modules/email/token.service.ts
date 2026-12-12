@@ -32,14 +32,7 @@ class TokenService {
    */
   async consumeVerificationToken(token: string): Promise<string | null> {
     const redis = getRedisClient();
-    const key = `${EMAIL_REDIS_PREFIXES.VERIFY}${token}`;
-    const userId = await redis.get(key);
-
-    if (!userId) return null;
-
-    // Single-use guarantee: delete token immediately
-    await redis.del(key);
-    return userId;
+    return redis.getDel(`${EMAIL_REDIS_PREFIXES.VERIFY}${token}`);
   }
 
   /**
@@ -60,14 +53,7 @@ class TokenService {
    */
   async consumePasswordResetToken(token: string): Promise<string | null> {
     const redis = getRedisClient();
-    const key = `${EMAIL_REDIS_PREFIXES.RESET}${token}`;
-    const userId = await redis.get(key);
-
-    if (!userId) return null;
-
-    // Single-use guarantee: delete token immediately
-    await redis.del(key);
-    return userId;
+    return redis.getDel(`${EMAIL_REDIS_PREFIXES.RESET}${token}`);
   }
 }
 

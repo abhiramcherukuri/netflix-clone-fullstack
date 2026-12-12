@@ -10,3 +10,8 @@ export const OIDC_MESSAGES = {
   INVALID_CREDENTIALS: 'Invalid email or password. Please try again.',
   REGISTRATION_FAILED: 'Registration failed. Please try again.',
 } as const;
+
+export const OAUTH_ROUTES = {
+  TOKEN: '/oauth/token',
+  REVOCATION: '/oauth/revoke',
+} as const;

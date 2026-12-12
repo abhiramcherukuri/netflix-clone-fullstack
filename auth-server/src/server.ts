@@ -18,7 +18,15 @@ import {
 } from '#config';
 import { logger, NotFoundError } from '#utils';
 import { errorHandler, globalRateLimiter, corsMiddleware, requestLogger } from '#middleware';
-import { oidcProvider, keystore, interactionRouter, LOGOUT_SCRIPT_CSP_HASH } from '#oauth';
+import {
+  oidcProvider,
+  keystore,
+  interactionRouter,
+  LOGOUT_SCRIPT_CSP_HASH,
+  tokenCookiesMiddleware,
+  OAUTH_ROUTES,
+  refreshTokenFromCookie,
+} from '#oauth';
 import { usersRouter } from '#modules/users';
 import { authRouter, authWebRouter } from '#modules/auth';
 
@@ -91,6 +99,8 @@ app.use('/interaction', interactionRouter); //OAuth 2.0 PKCE UI
 app.get('/oauth/jwks', (_req, res) => {
   res.status(200).json(keystore.getPublicJwks());
 });
+app.post([OAUTH_ROUTES.TOKEN, OAUTH_ROUTES.REVOCATION], refreshTokenFromCookie);
+oidcProvider.use(tokenCookiesMiddleware);
 app.use(oidcProvider.callback());
 
 // 6. 404 Catch-All Route
@@ -133,11 +143,14 @@ const bootstrap = async () => {
 
     process.on('SIGINT', () => shutdown('SIGINT'));
     process.on('SIGTERM', () => shutdown('SIGTERM'));
+    // The process state is unreliable after these, so log and exit
     process.on('unhandledRejection', (reason) => {
       logger.error('Unhandled Rejection:', { reason });
+      process.exit(1);
     });
     process.on('uncaughtException', (error) => {
       logger.error('Uncaught Exception:', { error: error.stack || error });
+      process.exit(1);
     });
   } catch (error) {
     logger.error('Failed to bootstrap Auth Server:', { error });

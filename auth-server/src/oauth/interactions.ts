@@ -3,8 +3,8 @@ import type { Request, Response, NextFunction } from 'express';
 import { oidcProvider } from './provider.ts';
 import { OIDC_ERRORS, OIDC_MESSAGES } from './oauth.constants.ts';
 import { userService, RegisterUserSchema } from '#modules/users';
-import { logger } from '#utils';
 import { authRateLimiter } from '#middleware';
+import { logger, TooManyRequestsError } from '#utils';
 
 const router = Router();
 
@@ -71,6 +71,13 @@ router.get('/:uid', async (req: Request, res: Response): Promise<void> => {
       if (prompt.details.missingOIDCClaims) {
         grant.addOIDCClaims(prompt.details.missingOIDCClaims as string[]);
       }
+      if (prompt.details.missingResourceScopes) {
+        for (const [indicator, scopes] of Object.entries(
+          prompt.details.missingResourceScopes as Record<string, string[]>,
+        )) {
+          grant.addResourceScope(indicator, scopes.join(' '));
+        }
+      }
 
       const grantId = await grant.save();
       const consent = { grantId };
@@ -128,12 +135,12 @@ router.post(
 
       let user;
       try {
-        user = await userService.authenticate({ email, password });
-      } catch {
-        // Authentication failed: re-render login with friendly error message
-        res.status(401).render('login', {
+        user = await userService.authenticate({ email, password }, req.ip ?? 'unknown');
+      } catch (error) {
+        const isLocked = error instanceof TooManyRequestsError;
+        res.status(isLocked ? 429 : 401).render('login', {
           uid,
-          error: OIDC_MESSAGES.INVALID_CREDENTIALS,
+          error: isLocked ? error.message : OIDC_MESSAGES.INVALID_CREDENTIALS,
           email,
         });
 
