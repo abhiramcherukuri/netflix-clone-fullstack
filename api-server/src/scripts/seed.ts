@@ -88,7 +88,7 @@ const seed = async (): Promise<void> => {
     const hue = (index * 47) % 360;
 
     await writeFile(new URL(`${slug}.svg`, POSTER_DIR), drawSvg(title, hue, 300, 450));
-    await writeFile(new URL(`${slug}-banner.svg`, POSTER_DIR), drawSvg(title, hue, 1600, 600));
+    await writeFile(new URL(`${slug}-banner.svg`, POSTER_DIR), drawSvg('', hue, 1600, 600));
 
     const content = createContentSchema.parse({
       title,
