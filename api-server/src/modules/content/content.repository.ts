@@ -67,18 +67,21 @@ export const contentRepository = {
     }).exec();
   },
 
-  updateById: (
+  // Loads and saves the document, so request data is never used to build a query
+  updateById: async (
     id: string,
     changes: UpdateContentDto,
     removeDuration = false,
-  ): Promise<ContentRecord | null> =>
-    ContentModel.findByIdAndUpdate(
-      id,
-      removeDuration ? { ...changes, $unset: { duration: 1 } } : changes,
-      { returnDocument: 'after', runValidators: true },
-    )
-      .lean<ContentRecord>()
-      .exec(),
+  ): Promise<ContentRecord | null> => {
+    const content = await ContentModel.findById(id).exec();
+    if (!content) return null;
+
+    content.set(changes);
+    if (removeDuration) content.set('duration', undefined);
+    await content.save();
+
+    return content.toObject<ContentRecord>();
+  },
 
   deleteById: (id: string): Promise<ContentRecord | null> =>
     ContentModel.findByIdAndDelete(id).lean<ContentRecord>().exec(),
