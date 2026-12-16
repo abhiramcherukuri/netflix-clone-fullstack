@@ -2,21 +2,29 @@
   <app-navbar mode="authenticated" [user]="authStore.user()" (signOutClick)="onSignOut()" />
 
   <main class="browse-content">
-    <div class="welcome-banner">
-      <h1 class="welcome-title">Welcome, {{ authStore.userName() || 'Member' }}!</h1>
-      <p class="welcome-desc">
-        @if (isSubscribed()) {
-          Your Netflix subscription is active. Watch unlimited movies and TV shows.
-        } @else {
-          You don't have an active subscription yet.
-        }
-      </p>
-      <div class="plan-badge">
-        <span>Plan: {{ plan() }}</span>
-        @if (isSubscribed()) {
-          <span class="status-indicator">Active</span>
-        }
+    <h1 class="sr-only">Home</h1>
+
+    @if (contentStore.isLoading()) {
+      <app-loading-spinner label="Loading titles" />
+    } @else if (contentStore.hasFailed()) {
+      <div class="message" role="alert">
+        <p>We couldn't load any titles.</p>
+        <button type="button" class="retry" (click)="loadContent()">Try again</button>
       </div>
-    </div>
+    } @else if (contentStore.isEmpty()) {
+      <p class="message">There are no titles yet.</p>
+    } @else {
+      @if (contentStore.featured(); as featured) {
+        <app-hero-banner [content]="featured" />
+      }
+
+      @for (row of contentStore.rows(); track row.id) {
+        @if (row.status === 'error') {
+          <p class="message" role="alert">We couldn't load {{ row.title }}.</p>
+        } @else if (row.items.length > 0) {
+          <app-content-row [headingId]="'row-' + row.id" [title]="row.title" [items]="row.items" />
+        }
+      }
+    }
   </main>
 </div>

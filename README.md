@@ -119,7 +119,15 @@ Or run individual services in separate terminals:
 
 The Angular dev server proxies `/oauth` to the Auth Server and `/api` to the API Server (`client/proxy.conf.json`), so the app calls everything on its own origin.
 
-### 6. Run the Tests
+### 6. Add Sample Content
+
+```powershell
+npm run seed -w api-server
+```
+
+This adds 30 invented titles (two unpublished) with placeholder artwork. It is safe to run twice and refuses to run in production.
+
+### 7. Run the Tests
 
 ```powershell
 npm test
@@ -140,6 +148,7 @@ npm test
 - **Session Revocation**: Sign-out blocklists the access token. A password reset ends every session of the account.
 - **Login Lockout**: 5 failed passwords for one email and IP lock sign-in for 15 minutes.
 - **Fail-Fast Validation**: Environment variables are strictly validated at boot time via **Zod**.
+- **Role Checks**: Only admins can create, update or delete content, and users see published content only.
 
 **Not yet covered**: email verification is not required to sign in, and there is no production deployment setup.
 
